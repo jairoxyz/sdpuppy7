@@ -4,7 +4,7 @@ import { URL } from 'node:url';
 import { get as impersGet, post as impersPost } from 'impers';
 
 const PROOF_KEY_HEX = "b7fec5f0095bed75e5ef5f5222a732a41343b1ebb65f6490d926eaf7538b3137";
-const DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36";
+const DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
 
 // --- Logging ---
 const LOG_ENABLED = 
@@ -132,7 +132,7 @@ function decodeBase64ChunkShuffle(_0x2d612d) {
 // ============================================================================
 // 3. Turnstile Solver 
 // ============================================================================
-async function solveTurnstileMin(browserMgr, url, siteKey, action='') {
+async function solveTurnstileMin(browserMgr, url, siteKey, action = '') {
     browserMgr.activeTasks = (browserMgr.activeTasks || 0) + 1;
     const ctx = await browserMgr.newContext();
     const page = await ctx.newPage();
@@ -141,13 +141,32 @@ async function solveTurnstileMin(browserMgr, url, siteKey, action='') {
         await page.setRequestInterception(true);
         
         page.on("request", async (request) => {
-            if ([url, url + "/"].includes(request.url()) && request.resourceType() === "document") {
+            const reqUrl = request.url();
+            
+            // DEBUG: Log every navigation/document request to see what the browser is actually asking for
+            // if (request.isNavigationRequest() || request.resourceType() === "document") {
+            //     log(`[TURNSTILE] Intercept check -> Requested: ${reqUrl} | Target: ${url}`);
+            // }
+
+            // 1. Exact match
+            // 2. Match with/without trailing slash
+            // 3. Match base path, allowing extra query parameters (e.g., if Cloudflare adds ?cf_chl_...)
+            const cleanTarget = url.split('?')[0].replace(/\/$/, "");
+            const cleanRequest = reqUrl.split('?')[0].replace(/\/$/, "");
+            
+            const isTarget = reqUrl === url || 
+                             reqUrl === url + '/' || 
+                             (cleanRequest === cleanTarget && reqUrl.startsWith(cleanTarget));
+
+            if (isTarget && (request.isNavigationRequest() || request.resourceType() === "document")) {
+                //log("[TURNSTILE] ✅ Match found! Serving fake page.");
+                
                 let htmlContent = `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title></title>
+    <title>Video Player</title>
 </head>
 <body>
     <div class="turnstile"></div>
@@ -171,7 +190,7 @@ async function solveTurnstileMin(browserMgr, url, siteKey, action='') {
 </html>`;
                 
                 htmlContent = htmlContent.replace(/<site-key>/g, siteKey);
-                htmlContent = htmlContent.replace(/<action>/g, action);
+                htmlContent = htmlContent.replace(/<action>/g, action || '');
                 
                 await request.respond({
                     status: 200,
@@ -183,7 +202,9 @@ async function solveTurnstileMin(browserMgr, url, siteKey, action='') {
             }
         });
 
-        await page.goto(url, { waitUntil: "domcontentloaded" });
+        // Navigate directly to the target URL. 
+        // The interceptor above will catch this and serve the fake page instead.
+        await page.goto(url, { waitUntil: "domcontentloaded", timeout: 15000 });
         
         log('[TURNSTILE] Waiting for turnstile token...');
         const timeoutMs = 30000;

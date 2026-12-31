@@ -46,8 +46,8 @@ const PORT = process.env.PROXY_PORT || 3999;
 const DEFAULT_UA =
   process.env.UPSTREAM_UA ||
   (process.platform === 'linux'
-    ? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.8059.79 Safari/537.36'
-    : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.8059.79 Safari/537.36');
+    ? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36'
+    : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36');
 
 const ALLOWLIST = (process.env.ALLOWLIST || '')
   .split(',')
@@ -380,9 +380,11 @@ class BrowserManager {
             '--disable-setuid-sandbox',
             '--disable-dev-shm-usage',
             //'--disable-gpu',
-            '--window-size=1280,720',
+            '--window-size=1920,1080',
             `--fingerprint=${fingerprintSeed}`,
             '--fingerprint-noise=false', // workaround for https://github.com/CloakHQ/CloakBrowser/issues/646
+            '--fingerprint-allow-3p-cookies',
+            '--fingerprint-gpu-vendor=Intel',
             '--use-gl=angle',          // Force ANGLE graphics backend
             '--use-angle=swiftshader', // Use SwiftShader for software WebGL rendering
             '--enable-webgl',
@@ -390,10 +392,10 @@ class BrowserManager {
             '--disable-gpu-driver-bug-workarounds', // Reduces WebGL initialization overhead
             '--autoplay-policy=no-user-gesture-required', // Allow autoplay without click
           ],
-          launchOptions: {
-            slowMo: 30, // Subtle delay between CDP commands (ms)
-          },
-          defaultViewport: { width: 1280, height: 720 },
+          // launchOptions: {
+          //   slowMo: 30, // Subtle delay between CDP commands (ms)
+          // },
+          defaultViewport: { width: 1920, height: 1080 },
         });
 
         // Stop Xvfb AND null the browser ref so the next request relaunches.
@@ -577,6 +579,9 @@ async function createSession({
         urlStr.includes('adexchange')  ||
         urlStr.includes('onlinegames')  ||
         urlStr.includes('unlockyourfile')  ||
+        urlStr.includes('hestherchiffer')  ||
+        urlStr.includes('mapssufeism')  ||
+        urlStr.includes('.cyou/')  ||
         urlStr.includes('onepyrincehyarey.org')  ||
         urlStr.includes('realintelligence360.com')
       ) {
